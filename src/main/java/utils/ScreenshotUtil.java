@@ -1,28 +1,42 @@
 package utils;
 
-import org.openqa.selenium.*;
 import java.io.File;
-import java.text.SimpleDateFormat;
-import java.util.Date;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
 import org.apache.commons.io.FileUtils;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.WebDriver;
 
 public class ScreenshotUtil {
 
-    public static void takeScreenshot(WebDriver driver, String company, String step) {
+	public static String capture(WebDriver driver, String company, String page) {
+
+        if (driver == null) {
+            System.err.println("⚠ Driver is NULL. Screenshot skipped.");
+            return null;
+        }
+
         try {
-            String date = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
-            String folder = "screenshots/" + company + "/" + date;
+            String time = LocalDateTime.now()
+                    .format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
 
-            File dir = new File(folder);
-            if (!dir.exists()) {
-                dir.mkdirs();
-            }
+            String folderPath = "screenshots/" + company;
+            new File(folderPath).mkdirs();
 
-            File src = ((TakesScreenshot) driver).getScreenshotAs(OutputType.FILE);
-            FileUtils.copyFile(src, new File(folder + "/" + step + ".png"));
+            String filePath = folderPath + "/" + company + "_" + page + "_" + time + ".png";
+
+            File src = ((TakesScreenshot) driver)
+                    .getScreenshotAs(OutputType.FILE);
+
+            FileUtils.copyFile(src, new File(filePath));
+
+            return filePath;
 
         } catch (Exception e) {
             e.printStackTrace();
+            return null;
         }
     }
 }

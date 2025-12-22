@@ -1,45 +1,64 @@
 package tests;
 
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
 import base.BaseTest;
 import pages.LoginPage;
 import utils.ExcelReader;
+import utils.FailureCollector;
+import utils.OtpApiUtil;
 import utils.ScreenshotUtil;
-
-import org.testng.annotations.DataProvider;
-import org.testng.annotations.Test;
+import utils.WaitUtil;
 
 public class LoginTest extends BaseTest {
 
-    @DataProvider(name = "LoginData")
-    public Object[][] getLoginData() {
-        return ExcelReader.getData(
-                "src/test/resources/testdata/LoginData.xlsx",
-                "Sheet1"
-        );
+    @DataProvider(name = "LoginData", parallel = false)
+    public Object[][] loginDataProvider() {
+        return ExcelReader.getData("src/test/resources/LoginData.xlsx", "sheet1");
     }
 
     @Test(dataProvider = "LoginData")
-    public void loginTest(String company, String url, String email, String otp) {
-
+    public void loginFlow(String company, String baseUrl, String email) throws Exception {
         try {
-            driver.get(url);
-            ScreenshotUtil.takeScreenshot(driver, company, "1_LoginPage");
+            driver.get(baseUrl);
+            LoginPage loginPage = new LoginPage(driver);
 
-            LoginPage lp = new LoginPage(driver);
-            lp.enterEmail(email);
-            lp.sendOTP();
+            loginPage.enterEmail(email);
+            loginPage.sendOTP();
+            ScreenshotUtil.capture(driver, company, "Email");
 
-            ScreenshotUtil.takeScreenshot(driver, company, "2_OTPPage");
+            Thread.sleep(1000);  // wait for OTP to be generated
 
-            lp.enterOTP(otp);
-            lp.verify();
+            String otp = OtpApiUtil.fetchOtp(baseUrl, email);
+            
+            // wait for OTP to be generated
 
-            Thread.sleep(5000);
-            ScreenshotUtil.takeScreenshot(driver, company, "3_OrgChartPage");
+            // Enter OTP digit by digit using LoginPage method
+            loginPage.enterOTP(otp);
+            ScreenshotUtil.capture(driver, company, "OTP");
+
+            loginPage.verify();
+            
+            Thread.sleep(1000);
+            
+            WaitUtil.waitForUrlContains(driver, "org", 30);
+            loginPage.Governance();
+            loginPage.BoardMember();
+            loginPage.ReassignRegulation();
+            loginPage.GovernanceSetup();
+            
+            Thread.sleep(2000);
+            
+            loginPage.ManageOrgChart();
+            loginPage.orgchart();
+            loginPage.adduser();
+
+            ScreenshotUtil.capture(driver, company, "OrgChart");
 
         } catch (Exception e) {
-            ScreenshotUtil.takeScreenshot(driver, company, "ERROR_Failed");
-            e.printStackTrace();
+            String path = ScreenshotUtil.capture(driver, company, "FAILED");
+            FailureCollector.addFailure(company, "Login Flow", path);
+            throw e;
         }
     }
 }
